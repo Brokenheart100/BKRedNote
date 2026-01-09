@@ -1,0 +1,25 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.1.0">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UserSecretsId>1d0127ba-8e4b-4d04-928c-f9e9771c7acc</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BKRedNote.Gateway\BKRedNote.Gateway.csproj" />
+    <ProjectReference Include="..\BKRedNote.Server\BKRedNote.Server.csproj" />
+    <ProjectReference Include="..\BKRedNote.Service.Content\BKRedNote.Service.Content.csproj" />
+    <ProjectReference Include="..\BKRedNote.Service.Identity\BKRedNote.Service.Identity.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.JavaScript" Version="13.1.0" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="13.1.0" />
+    <PackageReference Include="Aspire.Hosting.RabbitMQ" Version="13.1.0" />
+    <PackageReference Include="Aspire.Hosting.Redis" Version="13.1.0" />
+    <PackageReference Include="CommunityToolkit.Aspire.Hosting.Minio" Version="13.0.1-beta.468" />
+  </ItemGroup>
+</Project>

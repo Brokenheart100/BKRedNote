@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "https": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      //"launchBrowser": true,
+      "applicationUrl": "https://bkrednote.dev.localhost:17108;http://bkrednote.dev.localhost:15283",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_ENVIRONMENT": "Development",
+        "ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL": "https://localhost:21206",
+        "ASPIRE_DASHBOARD_MCP_ENDPOINT_URL": "https://localhost:23229",
+        "ASPIRE_RESOURCE_SERVICE_ENDPOINT_URL": "https://localhost:22202"
+      }
+    },
+    "http": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      //"launchBrowser": true,
+      "applicationUrl": "http://bkrednote.dev.localhost:15283",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_ENVIRONMENT": "Development",
+        "ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL": "http://localhost:19081",
+        "ASPIRE_DASHBOARD_MCP_ENDPOINT_URL": "http://localhost:18012",
+        "ASPIRE_RESOURCE_SERVICE_ENDPOINT_URL": "http://localhost:20116"
+      }
+    }
+  }
+}
