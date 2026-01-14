@@ -1,14 +1,17 @@
+using BKRedNote.Shared.Converters;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ServiceDiscovery;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
-namespace Microsoft.Extensions.Hosting
+namespace ServiceDefaults
 {
     // Adds common Aspire services: service discovery, resilience, health checks, and OpenTelemetry.
     // This project should be referenced by each service project in your solution.
@@ -35,11 +38,31 @@ namespace Microsoft.Extensions.Hosting
                 http.AddServiceDiscovery();
             });
 
+            builder.ConfigureJsonOptions();
             // Uncomment the following to restrict the allowed schemes for service discovery.
             // builder.Services.Configure<ServiceDiscoveryOptions>(options =>
             // {
             //     options.AllowedSchemes = ["https"];
             // });
+
+            return builder;
+        }
+
+        public static IHostApplicationBuilder ConfigureJsonOptions(this IHostApplicationBuilder builder)
+        {
+            // 针对 Controller (Web API) 的配置
+            builder.Services.Configure<JsonOptions>(options =>
+            {
+                options.JsonSerializerOptions.Converters.Add(new StringLongConverter());
+                // 如果你有 DateTime 也想统一格式，也可以在这里加
+                // options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            });
+
+            // 针对 Minimal API (如果有用到) 的配置
+            builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =>
+            {
+                options.SerializerOptions.Converters.Add(new StringLongConverter());
+            });
 
             return builder;
         }

@@ -1,0 +1,6 @@
+@BKRedNote.Web.BFF_HostAddress = http://localhost:5266
+
+GET {{BKRedNote.Web.BFF_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

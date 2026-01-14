@@ -1,0 +1,6 @@
+@BKRedNote.Service.Social_HostAddress = http://localhost:5207
+
+GET {{BKRedNote.Service.Social_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

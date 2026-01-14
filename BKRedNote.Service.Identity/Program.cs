@@ -6,6 +6,7 @@ using System.Text;
 using BKRedNote.Shared.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 

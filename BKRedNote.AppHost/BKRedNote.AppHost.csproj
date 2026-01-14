@@ -13,6 +13,8 @@
     <ProjectReference Include="..\BKRedNote.Server\BKRedNote.Server.csproj" />
     <ProjectReference Include="..\BKRedNote.Service.Content\BKRedNote.Service.Content.csproj" />
     <ProjectReference Include="..\BKRedNote.Service.Identity\BKRedNote.Service.Identity.csproj" />
+    <ProjectReference Include="..\BKRedNote.Service.Social\BKRedNote.Service.Social.csproj" />
+    <ProjectReference Include="..\BKRedNote.Web.BFF\BKRedNote.Web.BFF.csproj" />
   </ItemGroup>
 
   <ItemGroup>

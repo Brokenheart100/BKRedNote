@@ -59,9 +59,23 @@ var contentSvc = builder.AddProject<Projects.BKRedNote_Service_Content>("content
     .WithEnvironment("IdentityUrl", identitySvc.GetEndpoint("http"))
     .WaitFor(rabbitmq);
 
+var socialSvc = builder.AddProject<Projects.BKRedNote_Service_Social>("social-svc")
+    .WithReference(socialDb)
+    .WithReference(redis) // 必须连同一个 Redis
+    .WithEnvironment("Jwt__Key", jwtKey)
+    .WithEnvironment("Jwt__Issuer", jwtIssuer)
+    .WithEnvironment("Jwt__Audience", jwtAudience);
+
+var bffSvc = builder.AddProject<Projects.BKRedNote_Web_BFF>("bff-svc")
+    .WithReference(contentSvc) // BFF 需要调用 Content
+    .WithReference(socialSvc); // BFF 需要调用 Social
+
+
 var gateway = builder.AddProject<Projects.BKRedNote_Gateway>("gateway")
     .WithReference(identitySvc) // 注入服务发现信息
     .WithReference(contentSvc)
+    .WithReference(socialSvc)
+    .WithReference(bffSvc)
     .WithEnvironment("Jwt__Key", jwtKey)      // 网关验签也需要
     .WithEnvironment("Jwt__Issuer", jwtIssuer)
     .WithEnvironment("Jwt__Audience", jwtAudience)
@@ -85,7 +99,15 @@ builder.AddViteApp("frontend1", "../Src/BKRedNote.Web")
     .WithHttpEndpoint(env: "PORT", port: 3456, name: "nuxt")
     .WithExternalHttpEndpoints() // 允许外部浏览器访问
     .WithEnvironment("NUXT_PUBLIC_API_BASE", gateway.GetEndpoint("http"))
+    .WithOtlpExporter()
     .PublishAsDockerFile();
+
+
+
+
+
+
+
 
 
 

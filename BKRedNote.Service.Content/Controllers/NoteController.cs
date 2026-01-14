@@ -62,7 +62,7 @@ public class NoteController : ControllerBase
 
         return Result<long>.Success(note.Id);
     }
-
+    
     // 3. 首页列表 (瀑布流)
     [HttpGet("feed")]
     [AllowAnonymous] // 允许游客访问
@@ -75,6 +75,19 @@ public class NoteController : ControllerBase
             .ToListAsync();
 
         return Result<List<Note>>.Success(list);
+    }
+
+    // 4. 获取笔记详情
+    [HttpGet("{id}")]
+    [AllowAnonymous] // 允许游客查看
+    public async Task<Result<Note>> GetNote(long id)
+    {
+        var note = await _db.Notes.FirstOrDefaultAsync(x => x.Id == id);
+
+        if (note == null)
+            return Result<Note>.Failure("笔记不存在", 404);
+
+        return Result<Note>.Success(note);
     }
 }
 

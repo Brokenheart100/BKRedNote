@@ -12,8 +12,8 @@ using BKRedNote.Shared.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 // JWT令牌验证核心类
 using Microsoft.IdentityModel.Tokens;
-// Serilog：结构化日志组件（此处未显式配置，但引入了命名空间）
-using Serilog;
+using ServiceDefaults;
+
 // Wolverine：.NET现代化消息队列+HTTP处理框架（替代MediatR+部分MVC功能）
 using Wolverine;
 // Wolverine与EF Core事务集成：确保消息发送和数据库操作在同一事务中

@@ -4,10 +4,18 @@ import MasonryFeed from '~/components/business/MasonryFeed.vue'
 import type { NoteDto } from '~/types/note'
 import { useNoteApi } from '~/composables/api/note' // 引入 API
 import { consola } from 'consola'
+import { useSocialApi } from '~/composables/api/social' // 引入 social api
 
+const socialApi = useSocialApi()
 const userStore = useUserStore()
 const router = useRouter()
 const noteApi = useNoteApi()
+
+
+// npm install @opentelemetry/api \
+//             @opentelemetry/sdk-node \
+//             @opentelemetry/auto-instrumentations-node \
+//             @opentelemetry/exporter-trace-otlp-http
 
 // ==========================================
 // 业务逻辑
@@ -32,30 +40,37 @@ const resolveCoverUrl = (path: string) => {
     // 最终结果: http://localhost:5043/api/file/image/2026/01/09/abc.png
     return `${gatewayBase}/api/file/image/${path}`
 }
-// 加载更多 (真实 API)
+
 const loadMoreNotes = async () => {
     if (isLoading.value || isFinished.value) return
     isLoading.value = true
 
     try {
+        // 1. 调用 BFF 接口
         const res = await noteApi.getFeed(page.value)
-        consola.debug('加载Feed流', res)
+
         if (res.isSuccess && res.data && res.data.length > 0) {
-            // 数据适配：补充前端瀑布流需要的字段
+
+            // 2. 简单适配
             const adaptedNotes = res.data.map(item => ({
                 ...item,
                 coverUrl: resolveCoverUrl(item.coverImage),
                 coverWidth: 600,
                 coverHeight: 600 + Math.floor(Math.random() * 400),
                 authorName: item.authorName || 'Momo',
-                authorAvatar: item.authorAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${item.authorId}`
+                authorAvatar: item.authorAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${item.authorId || item.id}`, // 兼容处理
+                isLiked: !!item.isLiked,
+                likeCount: item.likeCount || 0
             }))
+            // 3. 去重并追加
+            const existingIds = new Set(feedList.value.map(n => n.id))
+            const uniqueNotes = adaptedNotes.filter(n => !existingIds.has(n.id))
 
-            // 追加数据 (使用新数组引用)
-            feedList.value = [...feedList.value, ...adaptedNotes]
-            page.value++
+            if (uniqueNotes.length > 0) {
+                feedList.value = [...feedList.value, ...uniqueNotes]
+                page.value++
+            }
         } else {
-            // 数据为空，标记结束
             isFinished.value = true
         }
     } catch (e) {
@@ -64,7 +79,6 @@ const loadMoreNotes = async () => {
         isLoading.value = false
     }
 }
-
 // 初始化
 onMounted(() => {
     loadMoreNotes()
@@ -78,8 +92,6 @@ const handleLogout = () => {
 
 <template>
     <div class="min-h-screen bg-[#0f0f0f] text-gray-100">
-
-        <!-- 顶部导航栏 -->
         <nav class="bg-[#1a1a1a] border-b border-gray-800 sticky top-0 z-50">
             <div class="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="flex justify-between h-16">

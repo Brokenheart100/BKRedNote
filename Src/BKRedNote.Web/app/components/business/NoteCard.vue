@@ -1,34 +1,41 @@
 <script setup lang="ts">
 import type { NoteDto } from '~/types/note'
+import LikeButton from '~/components/common/LikeButton.vue'
 
 const props = defineProps<{ note: NoteDto }>()
+const router = useRouter()
 
-// 计算图片显示时的宽高比 (Height / Width * 100%)
-// 使用 padding-bottom hack 或者 aspect-ratio 属性来占位
+// 计算图片显示时的宽高比
 const aspectRatio = computed(() => {
     return (props.note.coverHeight / props.note.coverWidth)
 })
+
+const goDetail = () => {
+    router.push(`/note/${props.note.id}`)
+}
 </script>
 
 <template>
-    <div
+    <!-- [修复] 移除多余的外层 div，只保留一个根节点 -->
+    <div @click="goDetail"
         class="group bg-white rounded-xl break-inside-avoid mb-4 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300 cursor-pointer border border-gray-100">
-
-        <!-- 图片区域：相对定位 -->
+        <!-- 图片区域 -->
         <div class="relative w-full bg-gray-100 overflow-hidden">
-            <!-- 
-        核心技巧：使用 style 设置宽高比，
-        即使图片还没加载出来，div 也会撑开正确的高度，
-        彻底杜绝“布局抖动”！
-      -->
+            <!-- 占位防止抖动 -->
             <div :style="{ paddingBottom: `${aspectRatio * 100}%` }"></div>
 
             <img :src="note.coverUrl" loading="lazy" alt="cover"
                 class="absolute top-0 left-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
 
-            <!-- 视频标识 (可选) -->
+            <!-- 视频标识 -->
             <div class="absolute top-2 right-2 bg-black/20 backdrop-blur-sm rounded-full p-1">
-                <div class="i-heroicons-play w-3 h-3 text-white"></div>
+                <!-- 这里为了通用性，换成 SVG 图标 -->
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
+                    class="w-3 h-3 text-white">
+                    <path fill-rule="evenodd"
+                        d="M4.5 5.653c0-1.426 1.529-2.33 2.779-1.643l11.54 6.348c1.295.712 1.295 2.573 0 3.285L7.28 19.991c-1.25.687-2.779-.217-2.779-1.643V5.653z"
+                        clip-rule="evenodd" />
+                </svg>
             </div>
         </div>
 
@@ -39,24 +46,16 @@ const aspectRatio = computed(() => {
                 {{ note.title }}
             </h3>
 
-            <!-- 底部信息：作者 + 点赞 -->
+            <!-- 底部信息 -->
             <div class="flex items-center justify-between">
+                <!-- 作者 -->
                 <div class="flex items-center gap-2">
                     <img :src="note.authorAvatar" class="w-5 h-5 rounded-full object-cover border border-gray-100">
                     <span class="text-xs text-gray-500 truncate max-w-[80px]">{{ note.authorName }}</span>
                 </div>
 
-                <div class="flex items-center gap-1 text-gray-400">
-                    <!-- 喜欢图标 (你可以用 Iconify 或 SVG) -->
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                        :class="note.isLiked ? 'text-red-500 fill-current' : 'text-gray-400'"
-                        class="w-4 h-4 transition-colors" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"
-                        fill="none">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                    </svg>
-                    <span class="text-xs">{{ note.likeCount }}</span>
-                </div>
+                <!-- [关键修复] 只保留 LikeButton，删除了旧的 SVG 代码 -->
+                <LikeButton :id="note.id" :initial-liked="note.isLiked" :initial-count="note.likeCount" />
             </div>
         </div>
     </div>
