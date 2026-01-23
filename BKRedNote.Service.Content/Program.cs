@@ -1,19 +1,22 @@
 ﻿// 系统核心库：字符串编码处理
-using System.Text;
 // AWS S3 SDK：用于操作S3兼容对象存储（此处实际对接MinIO）
 using Amazon.S3;
 // 项目内部引用：内容服务的数据库上下文（EF Core）
 using BKRedNote.Service.Content.Data;
 // 项目内部引用：对象存储（OSS）业务服务
 using BKRedNote.Service.Content.Services;
+using BKRedNote.Shared.Events;
 // 项目共享库：通用扩展方法（如雪花ID、配置扩展等）
 using BKRedNote.Shared.Extensions;
 // ASP.NET Core JWT认证核心包
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+
 // JWT令牌验证核心类
 using Microsoft.IdentityModel.Tokens;
 using ServiceDefaults;
-
+using System.Text;
+using BKRedNote.Service.Content.Fakers;
 // Wolverine：.NET现代化消息队列+HTTP处理框架（替代MediatR+部分MVC功能）
 using Wolverine;
 // Wolverine与EF Core事务集成：确保消息发送和数据库操作在同一事务中
@@ -109,12 +112,18 @@ builder.Host.UseWolverine(opts =>
     opts.UseRabbitMq(new Uri(rabbitConnectionString!))
         .AutoProvision(); // 自动创建RabbitMQ的交换机/队列（开发阶段便捷配置）
 
+    opts.PublishMessage<BKRedNote.Shared.Events.NoteCreatedEvent>()
+        .ToRabbitQueue("note-created-queue");
+
     // 启用EF Core事务集成：消息发送与数据库操作在同一事务中，保证一致性
     opts.UseEntityFrameworkCoreTransactions();
 
     // 指定Wolverine扫描当前程序集，发现消息处理器/HTTP端点
     opts.Discovery.IncludeAssembly(typeof(Program).Assembly);
 });
+
+builder.Services.AddSnowflakeId(generatorId: 1);
+builder.Services.AddTransient<NoteFaker>();
 
 // ===================== 2. 构建应用并配置中间件管道 =====================
 var app = builder.Build();

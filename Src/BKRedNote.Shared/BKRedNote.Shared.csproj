@@ -6,9 +6,18 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+
+
   <ItemGroup>
     <PackageReference Include="IdGen" Version="3.0.7" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.1" />
+    <PackageReference Include="WolverineFx" Version="5.9.2" />
+  </ItemGroup>
+
+
+
+  <ItemGroup>
+    <Folder Include="11\" />
   </ItemGroup>
 
 </Project>

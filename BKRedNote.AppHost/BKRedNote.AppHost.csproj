@@ -13,6 +13,7 @@
     <ProjectReference Include="..\BKRedNote.Server\BKRedNote.Server.csproj" />
     <ProjectReference Include="..\BKRedNote.Service.Content\BKRedNote.Service.Content.csproj" />
     <ProjectReference Include="..\BKRedNote.Service.Identity\BKRedNote.Service.Identity.csproj" />
+    <ProjectReference Include="..\BKRedNote.Service.Search\BKRedNote.Service.Search.csproj" />
     <ProjectReference Include="..\BKRedNote.Service.Social\BKRedNote.Service.Social.csproj" />
     <ProjectReference Include="..\BKRedNote.Web.BFF\BKRedNote.Web.BFF.csproj" />
   </ItemGroup>
@@ -22,6 +23,8 @@
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="13.1.0" />
     <PackageReference Include="Aspire.Hosting.RabbitMQ" Version="13.1.0" />
     <PackageReference Include="Aspire.Hosting.Redis" Version="13.1.0" />
-    <PackageReference Include="CommunityToolkit.Aspire.Hosting.Minio" Version="13.0.1-beta.468" />
+    <PackageReference Include="CommunityToolkit.Aspire.Hosting.Meilisearch" Version="13.1.0-beta.499" />
+    <PackageReference Include="CommunityToolkit.Aspire.Hosting.Minio" Version="13.1.0-beta.499" />
+    <PackageReference Include="CommunityToolkit.Aspire.Meilisearch" Version="13.1.0-beta.499" />
   </ItemGroup>
 </Project>

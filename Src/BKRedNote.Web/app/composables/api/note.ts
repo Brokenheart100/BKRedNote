@@ -25,8 +25,15 @@ export const useNoteApi = () => {
         return await $api<ApiResult<NoteDto>>(`/api/note/${id}`)
     }
 
+    const searchNotes = async (keyword: string) => {
+        return await $api<ApiResult<NoteDto[]>>('/api/bff/search', {
+            query: { q: keyword }
+        })
+    }
+
     return {
         getFeed,
-        getDetail
+        getDetail,
+        searchNotes
     }
 }

@@ -9,7 +9,7 @@ public record CreateNoteCommand(
 );
 
 // 2. Event (我们要发送给 MQ 的事件)
-public record NoteCreatedEvent(long NoteId, string Title);
+//public record NoteCreatedEvent(long NoteId, string Title);
 
 // 3. Response (返回给前端的结果)
 public record NoteCreatedResponse(long NoteId);

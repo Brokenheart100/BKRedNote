@@ -1,5 +1,5 @@
 import { $api } from '~/composables/useHttp'
-import type { ApiResult } from '~/types/auth'
+import type { ApiResult, UserProfile } from '~/types/auth'
 import type { NoteDto } from '~/types/note' // 建议引入 NoteDto
 
 export const useSocialApi = () => {
@@ -34,8 +34,7 @@ export const useSocialApi = () => {
      * 获取用户个人信息
      */
     const getUserProfile = async (userId: string) => {
-        // [建议] 后续定义 UserProfileDto 替换 any，提升类型安全
-        return await $api<ApiResult<any>>(`/api/user/${userId}/profile`)
+        return await $api<ApiResult<UserProfile>>(`/api/user/${userId}/profile`)
     }
 
     /**

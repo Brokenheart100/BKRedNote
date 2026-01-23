@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { consola } from 'consola'
 import type { LoginRequest, RegisterRequest, UserProfile, ApiResult, AuthResponse } from '~/types/auth'
 import { $api } from '~/composables/useHttp'
+import { useCookie, useState } from 'nuxt/app'
+import { computed, nextTick } from 'vue'
 
 export const useUserStore = defineStore('user', () => {
     // ==========================================
@@ -44,14 +46,17 @@ export const useUserStore = defineStore('user', () => {
 
             const authData = result.data
 
-            // ▼▼▼ [关键修复] 打印后端原始数据，用于调试 ▼▼▼
-            console.log('🔍 [Debug] 后端返回的 Token 数据:', authData)
+            type FlexibleAuthData = AuthResponse & {
+                AccessToken?: string;
+                RefreshToken?: string;
+            }
 
-            // ▼▼▼ [关键修复] 兼容大小写 (防止后端返回 AccessToken 导致取不到值) ▼▼▼
-            // @ts-ignore
-            const accessTokenVal = authData.accessToken || authData.AccessToken
-            // @ts-ignore
-            const refreshTokenVal = authData.refreshToken || authData.RefreshToken
+            const rawData = authData as FlexibleAuthData
+
+            // 现在访问 AccessToken 是类型安全的，ESLint 不会报错
+            const accessTokenVal = rawData.accessToken || rawData.AccessToken
+            const refreshTokenVal = rawData.refreshToken || rawData.RefreshToken
+            // ▲▲▲ 修复结束 ▲▲▲
 
             if (!accessTokenVal) {
                 consola.error('🔴 致命错误: 无法获取 AccessToken，请检查后端返回字段名!')
@@ -60,7 +65,7 @@ export const useUserStore = defineStore('user', () => {
 
             // 1. 写入 Cookie
             token.value = accessTokenVal
-            refreshToken.value = refreshTokenVal
+            refreshToken.value = refreshTokenVal ?? null
 
             // 2. 设置用户信息
             userInfo.value = {
@@ -70,7 +75,7 @@ export const useUserStore = defineStore('user', () => {
                 mobile: form.mobile
             }
 
-            // 3. 等待响应式更新和 Cookie 写入
+            // 3. 等待响应式更新
             await nextTick()
 
             // 4. 双重确认
@@ -83,6 +88,7 @@ export const useUserStore = defineStore('user', () => {
             return true
 
         } catch (e) {
+            // 这里 e 依然可能是 unknown，可以用类型断言或 String(e) 处理
             consola.error('[Auth] 登录异常:', e)
             return false
         }

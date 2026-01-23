@@ -1,33 +1,51 @@
 import process from 'node:process'
+import { defineNuxtConfig } from 'nuxt/config'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
+  // 1. 兼容性日期
   compatibilityDate: '2025-07-15',
-  devtools: {
-    enabled: true,
 
-    timeline: {
-      enabled: true,
-    },
+  // 2. 开启 Nuxt 4 的目录结构支持 (因为你的文件在 app/ 目录下)
+  future: {
+    compatibilityVersion: 4,
   },
 
+  // 3. 开发者工具
+  devtools: {
+    enabled: true,
+    timeline: { enabled: true },
+  },
+
+  // 4. 全局 CSS
   css: ['~/assets/css/main.css'],
-  modules: ['@nuxtjs/tailwindcss',
+
+  // 5. 模块配置
+  modules: [
+    '@nuxt/ui',
     '@pinia/nuxt',
+    '@vueuse/nuxt',
+    '@nuxt/eslint'
   ],
 
-  // 4. [关键] 运行时配置 (Aspire 握手核心)
+  // vite: {
+  //   plugins: [
+  //     tailwindcss(),
+  //   ],
+  // },
+  // 6. 运行时配置 (Aspire 注入)
   runtimeConfig: {
     public: {
-      // 这里的空字符串是占位符。
-      // 在运行时，Aspire 注入的环境变量 "NUXT_PUBLIC_API_BASE" 会自动覆盖它！
+      // 运行时会被 Aspire 注入的 NUXT_PUBLIC_API_BASE 覆盖
       apiBase: ''
     }
   },
 
-  // 5. [关键] 监听端口
-  // 必须读取 PORT 环境变量，否则 Aspire 无法代理流量
+  // 7. 端口配置
   devServer: {
     port: process.env.PORT ? parseInt(process.env.PORT) : 3000
   },
+
 })
+
+//powershell -ExecutionPolicy Bypass -Command "npx nuxi prepare"

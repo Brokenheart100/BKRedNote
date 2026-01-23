@@ -1,64 +1,70 @@
 <script setup lang="ts">
-import { useOssUpload } from '~/composables/useOssUpload'
-import { $api } from '~/composables/useHttp'
+import { useToast } from '@nuxt/ui/runtime/composables/useToast.js'
 import { consola } from 'consola'
+import { useRouter } from 'nuxt/app'
+import { reactive, ref } from 'vue'
+import { $api } from '~/composables/useHttp'
+import { useOssUpload } from '~/composables/useOssUpload'
 
-// 强制登录检查
-definePageMeta({ middleware: 'auth' }) // 如果你还没写中间件，先注释这行，手动跳转
+// 1. 路由与中间件
+definePageMeta({ middleware: 'auth' })
 
 const router = useRouter()
+const toast = useToast()
 const { uploadFile } = useOssUpload()
 
-// 表单状态
+// 2. 表单状态
 const form = reactive({
     title: '',
     content: '',
-    images: [] as string[] // 存储上传成功后的 URL
+    images: [] as string[]
 })
 
-// UI 状态
+// 3. UI 状态
 const fileInput = ref<HTMLInputElement | null>(null)
-const previewImage = ref<string | null>(null) // 本地预览图
-const selectedFile = ref<File | null>(null)   // 选中的原始文件
+const previewImage = ref<string | null>(null)
+const selectedFile = ref<File | null>(null)
 const isUploading = ref(false)
 
-// 1. 选择图片
+// 4. 选择图片逻辑
 const handleFileSelect = (event: Event) => {
     const input = event.target as HTMLInputElement
     if (input.files && input.files[0]) {
         const file = input.files[0]
 
-        // 简单校验
+        // [修复] orange -> warning
         if (!file.type.startsWith('image/')) {
-            alert('请选择图片文件')
+            toast.add({ title: '格式错误', description: '请选择图片文件', color: 'warning', icon: 'i-heroicons-exclamation-circle' })
             return
         }
-        if (file.size > 10 * 1024 * 1024) { // 10MB
-            alert('图片大小不能超过 10MB')
+        if (file.size > 10 * 1024 * 1024) {
+            toast.add({ title: '文件过大', description: '图片不能超过 10MB', color: 'warning' })
             return
         }
 
         selectedFile.value = file
-        // 生成本地预览地址 (不占用网络)
         previewImage.value = URL.createObjectURL(file)
     }
 }
 
-// 2. 提交发布
+// 5. 提交发布
 const handleSubmit = async () => {
-    if (!selectedFile.value) return alert('请上传一张图片')
-    if (!form.title) return alert('请输入标题')
+    if (!selectedFile.value) {
+        toast.add({ title: '请上传图片', color: 'warning', icon: 'i-heroicons-photo' })
+        return
+    }
+    if (!form.title.trim()) {
+        toast.add({ title: '标题不能为空', color: 'warning' })
+        return
+    }
 
     isUploading.value = true
 
     try {
-        // --- 步骤 A: 上传图片到 OSS ---
-        // 实际项目中这里应该是 Promise.all 上传多张图
         const ossUrl = await uploadFile(selectedFile.value)
-        form.images = [ossUrl] // 目前先只支持单图
+        form.images = [ossUrl]
 
-        // --- 步骤 B: 提交笔记数据到后端 ---
-        const res = await $api<any>('/api/note', {
+        const res = await $api<{ isSuccess: boolean; data?: Record<string, unknown>; message?: string }>('/api/note', {
             method: 'POST',
             body: {
                 title: form.title,
@@ -69,16 +75,29 @@ const handleSubmit = async () => {
         })
 
         if (res.isSuccess) {
-            consola.success('笔记发布成功！ID:', res.data)
-            // 跳转回首页，并在 URL 带个参数让首页刷新
-            router.push('/?refresh=true')
+            consola.success('[Publish] 成功:', res.data)
+            // [修复] green -> success
+            toast.add({
+                title: '发布成功',
+                color: 'success',
+                icon: 'i-heroicons-check-circle'
+            })
+            router.push('/')
         } else {
-            alert('发布失败: ' + res.message)
+            throw new Error(res.message)
         }
 
-    } catch (e) {
-        consola.error(e)
-        alert('发布遇到错误，请重试')
+    } catch (e) { // 不要写 : any
+        // 如果是 unknown，需要先进行类型收窄
+        const message = e instanceof Error ? e.message : '未知错误';
+
+        consola.error('[Publish] 失败:', e);
+        toast.add({
+            title: '发布失败',
+            description: message, // 使用处理后的 message
+            color: 'error',
+            icon: 'i-heroicons-x-circle'
+        });
     } finally {
         isUploading.value = false
     }
@@ -87,72 +106,55 @@ const handleSubmit = async () => {
 
 <template>
     <div class="min-h-screen bg-gray-50 py-8 px-4">
-        <div class="max-w-5xl mx-auto bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <!-- [修复] UCard 的 ui 配置：body 直接写 class 字符串 -->
+        <UCard class="max-w-5xl mx-auto shadow-xl" :ui="{ body: 'p-0 sm:p-0' }">
+            <div class="flex flex-col md:flex-row min-h-150">
 
-            <div class="flex flex-col md:flex-row min-h-[600px]">
-
-                <!-- 左侧：图片上传区 -->
+                <!-- 左侧 -->
                 <div
-                    class="md:w-1/2 bg-gray-50 p-8 flex items-center justify-center border-b md:border-b-0 md:border-r border-gray-100">
-
-                    <!-- 未选择时显示上传按钮 -->
-                    <div v-if="!previewImage" @click="fileInput?.click()"
-                        class="w-full h-full min-h-[300px] border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-red-400 hover:bg-red-50 transition-all group">
-                        <div class="i-heroicons-photo w-12 h-12 text-gray-300 group-hover:text-red-400 mb-2"></div>
-                        <p class="text-gray-400 group-hover:text-red-500 font-medium">点击上传封面图</p>
-                        <p class="text-xs text-gray-300 mt-2">支持 JPG, PNG, WEBP</p>
+                    class="md:w-1/2 bg-gray-100/50 p-8 flex items-center justify-center border-b md:border-b-0 md:border-r border-gray-100">
+                    <div v-if="!previewImage"
+                        class="w-full aspect-3/4 border-2 border-dashed border-gray-300 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:border-primary-500 hover:bg-primary-50/30 transition-all group"
+                        @click="fileInput?.click()">
+                        <UIcon name="i-heroicons-photo"
+                            class="w-16 h-16 text-gray-300 group-hover:text-primary-500 mb-4" />
+                        <p class="text-gray-500 group-hover:text-primary-600 font-bold">点击上传封面图</p>
                     </div>
 
-                    <!-- 已选择时显示预览 -->
-                    <div v-else class="relative w-full h-full flex items-center justify-center group">
-                        <img :src="previewImage" class="max-h-[500px] w-auto object-contain rounded-lg shadow-sm" />
-
-                        <!-- 重新上传蒙层 -->
-                        <div class="absolute inset-0 bg-black/40 hidden group-hover:flex items-center justify-center rounded-lg cursor-pointer"
-                            @click="fileInput?.click()">
-                            <span class="text-white font-bold border border-white px-4 py-2 rounded-full">更换图片</span>
+                    <div v-else class="relative w-full group overflow-hidden rounded-2xl shadow-lg">
+                        <img :src="previewImage" class="w-full h-auto max-h-150 object-cover">
+                        <div
+                            class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <!-- [修复] white -> neutral -->
+                            <UButton color="neutral" variant="ghost" icon="i-heroicons-arrow-path" label="更换图片"
+                                @click="fileInput?.click()" />
                         </div>
                     </div>
-
-                    <!-- 隐藏的文件输入框 -->
-                    <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="handleFileSelect" />
+                    <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="handleFileSelect">
                 </div>
 
-                <!-- 右侧：文本编辑区 -->
-                <div class="md:w-1/2 p-8 flex flex-col">
-                    <h2 class="text-xl font-bold text-gray-800 mb-6">发布新笔记</h2>
-
-                    <div class="space-y-6 flex-1">
-                        <!-- 标题输入 -->
-                        <div>
-                            <input v-model="form.title" type="text" placeholder="填写标题会有更多赞哦～"
-                                class="w-full text-lg font-bold border-b border-gray-200 py-3 focus:outline-none focus:border-red-500 placeholder-gray-400 transition-colors"
-                                maxlength="20" />
-                            <div class="text-right text-xs text-gray-400 mt-1">{{ form.title.length }}/20</div>
-                        </div>
-
-                        <!-- 正文输入 -->
-                        <div class="flex-1 h-full">
-                            <textarea v-model="form.content" placeholder="添加正文"
-                                class="w-full h-64 resize-none text-base text-gray-600 border-none focus:ring-0 p-0 placeholder-gray-400"></textarea>
-                        </div>
+                <!-- 右侧 -->
+                <div class="md:w-1/2 p-10 flex flex-col">
+                    <div class="flex items-center gap-2 mb-8">
+                        <div class="w-2 h-6 bg-primary-500 rounded-full" />
+                        <h2 class="text-2xl font-black text-gray-900">发布笔记</h2>
                     </div>
 
-                    <!-- 提交按钮 -->
-                    <div class="mt-8 flex gap-4">
-                        <button @click="handleSubmit" :disabled="isUploading"
-                            class="flex-1 bg-red-500 text-white font-bold py-3 rounded-full hover:bg-red-600 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center">
-                            <span v-if="isUploading" class="animate-spin mr-2">⟳</span>
-                            {{ isUploading ? '发布中...' : '发布笔记' }}
-                        </button>
-                        <button
-                            class="px-6 py-3 border border-gray-200 rounded-full text-gray-600 hover:bg-gray-50 font-medium">
-                            存草稿
-                        </button>
+                    <div class="space-y-8 flex-1">
+                        <UInput v-model="form.title" placeholder="填写标题" variant="none" size="xl"
+                            :ui="{ base: 'text-xl font-bold px-0 border-b border-gray-100 focus:border-primary-500' }" />
+                        <UTextarea v-model="form.content" placeholder="添加正文..." variant="none" autoresize :rows="12"
+                            :ui="{ base: 'px-0 text-base text-gray-700' }" />
                     </div>
 
+                    <div class="mt-10 flex items-center gap-4">
+                        <UButton size="xl" block :loading="isUploading" class="flex-1" label="发布笔记"
+                            @click="handleSubmit" />
+                        <!-- [修复] gray -> neutral -->
+                        <UButton size="xl" variant="soft" color="neutral" class="px-8" label="存草稿" />
+                    </div>
                 </div>
             </div>
-        </div>
+        </UCard>
     </div>
 </template>

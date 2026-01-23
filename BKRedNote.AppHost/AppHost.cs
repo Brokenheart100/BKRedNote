@@ -48,6 +48,19 @@ var identitySvc = builder.AddProject<Projects.BKRedNote_Service_Identity>("ident
 var minio = builder.AddMinioContainer("minio")
     .WithDataVolume("minio_data");
 
+// 2. 添加 Meilisearch 容器
+var meilisearch = builder.AddMeilisearch("meilisearch")
+    .WithVolume("meili_data", "/meili_data"); // 持久化索引数据
+
+
+var searchSvc = builder.AddProject<Projects.BKRedNote_Service_Search>("search-svc")
+    .WithReference(rabbitmq) // 需要监听消息
+    .WithReference(meilisearch) // 需要连接搜索引擎
+    .WithReference(rabbitmq)
+    .WaitFor(rabbitmq);
+
+
+
 // 注册 Content Service
 var contentSvc = builder.AddProject<Projects.BKRedNote_Service_Content>("content-svc")
     .WithReference(contentDb)
@@ -67,6 +80,7 @@ var socialSvc = builder.AddProject<Projects.BKRedNote_Service_Social>("social-sv
     .WithEnvironment("Jwt__Audience", jwtAudience);
 
 var bffSvc = builder.AddProject<Projects.BKRedNote_Web_BFF>("bff-svc")
+    .WithReference(searchSvc)
     .WithReference(contentSvc) // BFF 需要调用 Content
     .WithReference(socialSvc); // BFF 需要调用 Social
 
@@ -81,20 +95,7 @@ var gateway = builder.AddProject<Projects.BKRedNote_Gateway>("gateway")
     .WithEnvironment("Jwt__Audience", jwtAudience)
     .WithEnvironment("IdentityUrl", identitySvc.GetEndpoint("http"));
 
-//var server = builder.AddProject<Projects.BKRedNote_Server>("server")
-//    .WithReference(cache)
-//    .WaitFor(cache)
-//    .WithHttpHealthCheck("/health")
-//    .WithExternalHttpEndpoints();
-
-//var webfrontend = builder.AddViteApp("webfrontend", "../frontend")
-//    .WithReference(server)
-//    .WaitFor(server);
-
-//server.PublishWithContainerFiles(webfrontend, "wwwroot");
-
-
-builder.AddViteApp("frontend1", "../Src/BKRedNote.Web")
+builder.AddJavaScriptApp("frontend1", "../Src/BKRedNote.Web")
     .WithReference(gateway) // [关键]: 这步操作会将网关地址注入到前端的环境变量中
     .WithHttpEndpoint(env: "PORT", port: 3456, name: "nuxt")
     .WithExternalHttpEndpoints() // 允许外部浏览器访问
@@ -103,17 +104,7 @@ builder.AddViteApp("frontend1", "../Src/BKRedNote.Web")
     .PublishAsDockerFile();
 
 
-
-
-
-
-
-
-
-
 builder.Build().Run();
 
-
-// https://bkrednote.dev.localhost:17108/login?t=ccec146f5b8e580294b9ce9f6cb494f7
 
 

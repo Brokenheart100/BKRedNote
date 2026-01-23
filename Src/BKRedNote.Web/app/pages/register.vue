@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useUserStore } from '~/stores/user'
 
 definePageMeta({ layout: false })
@@ -33,12 +35,13 @@ const handleRegister = async () => {
 
             <div class="space-y-4">
                 <input v-model="form.mobile" type="tel" placeholder="手机号"
-                    class="w-full px-5 py-4 bg-gray-50 rounded-full border border-gray-100 focus:outline-none focus:border-red-500" />
+                    class="w-full px-5 py-4 bg-gray-50 rounded-full border border-gray-100 focus:outline-none focus:border-red-500">
                 <input v-model="form.password" type="password" placeholder="设置密码"
-                    class="w-full px-5 py-4 bg-gray-50 rounded-full border border-gray-100 focus:outline-none focus:border-red-500" />
+                    class="w-full px-5 py-4 bg-gray-50 rounded-full border border-gray-100 focus:outline-none focus:border-red-500">
 
-                <button @click="handleRegister" :disabled="isLoading"
-                    class="w-full py-4 mt-6 bg-red-500 text-white font-bold rounded-full shadow-lg active:scale-95 transition-all">
+                <button :disabled="isLoading"
+                    class="w-full py-4 mt-6 bg-red-500 text-white font-bold rounded-full shadow-lg active:scale-95 transition-all"
+                    @click="handleRegister">
                     {{ isLoading ? '提交中...' : '立即注册' }}
                 </button>
 

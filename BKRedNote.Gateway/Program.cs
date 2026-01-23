@@ -7,6 +7,7 @@ using Serilog;
 using ServiceDefaults;
 using System.Text;
 using System.Threading.RateLimiting;
+using BKRedNote.Shared.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 

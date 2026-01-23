@@ -1,111 +1,231 @@
 <script setup lang="ts">
-import MasonryFeed from '~/components/business/MasonryFeed.vue'
+import { useNoteApi } from '~/composables/api/note'
 import type { NoteDto } from '~/types/note'
-import { useUserStore } from '~/stores/user'
-
-definePageMeta({ layout: false }) // 不使用默认布局，因为有全屏背景图
+import LikeButton from '~/components/common/LikeButton.vue'
+import { createError, useAsyncData, useRoute, useRuntimeConfig, useSeoMeta } from 'nuxt/app'
+import { ref } from 'vue'
 
 const route = useRoute()
-const userId = route.params.id as string
-const userStore = useUserStore()
+const noteApi = useNoteApi()
+const config = useRuntimeConfig()
 
-// 模拟用户信息 (实际应调用 useSocialApi.getUserProfile)
-const userInfo = ref({
-  id: userId,
-  nickname: 'Momo',
-  avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${userId}`,
-  bgImage: 'https://picsum.photos/800/400?blur',
-  bio: '分享生活，记录美好 📷',
-  following: 128,
-  followers: 4562,
-  likesAndCollects: '12.5k'
+// 获取网关地址 (用于拼接图片代理链接)
+const gatewayBase = config.public.apiBase
+const noteId = route.params.id as string
+
+// ==========================================
+// 1. SSR 数据获取 (核心)
+// ==========================================
+const { data: note, error } = await useAsyncData(`note-${noteId}`, async () => {
+  // 调用 BFF 聚合接口
+  const res = await noteApi.getDetail(noteId)
+
+  if (!res.isSuccess || !res.data) {
+    throw createError({ statusCode: 404, statusMessage: '笔记不存在或已被删除' })
+  }
+
+  const item = res.data
+
+  // 图片地址处理逻辑 (与首页保持一致)
+  const fixUrl = (path: string) => {
+    if (!path) return 'https://placehold.co/600x400?text=No+Image'
+
+    // 1. 兼容旧数据 (完整 http 地址)
+    // 如果是 minio 内部地址，替换为 localhost 以便浏览器访问
+    if (path.startsWith('http')) {
+      return path.replace('http://minio:', 'http://localhost:')
+    }
+
+    // 2. 新数据 (Key): 拼接后端代理接口
+    // 格式: http://localhost:5043/api/file/image/2026/01/10/xxx.png
+    return `${gatewayBase}/api/file/image/${path}`
+  }
+
+  // 数据适配
+  return {
+    ...item,
+    coverUrl: fixUrl(item.coverImage),
+    // 如果没有多图，用封面图填充数组，保证画廊有图显示
+    imageUrls: (item.imageUrls && item.imageUrls.length > 0)
+      ? item.imageUrls.map(fixUrl)
+      : [fixUrl(item.coverImage)],
+
+    authorName: item.authorName || 'Momo',
+    authorAvatar: item.authorAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${item.authorId}`,
+
+    // 确保这些字段有默认值
+    isLiked: !!item.isLiked,
+    likeCount: item.likeCount || 0,
+    createdAt: item.createdAt
+  } as NoteDto
 })
 
-// Tab 状态
-const activeTab = ref(0) // 0: 笔记, 1: 收藏, 2: 点赞
-const feedList = ref<NoteDto[]>([])
+// ==========================================
+// 2. SEO Meta 配置
+// ==========================================
+useSeoMeta({
+  title: () => note.value?.title ? `${note.value.title} - RedNote` : 'RedNote',
+  description: () => note.value?.content?.substring(0, 100) || '分享生活，记录美好',
+  ogTitle: () => note.value?.title,
+  ogImage: () => note.value?.coverUrl
+})
 
-// 模拟加载用户数据 (复用之前的 Mock 生成器逻辑，或者调用 API)
-const loadUserNotes = async () => {
-  // 这里暂时用空数组占位，等待对接 api/note/user 接口
-  // 实际开发中调用: const res = await socialApi.getUserNotes(userId, activeTab.value)
-  console.log(`加载 Tab ${activeTab.value} 的数据...`)
+// ==========================================
+// 3. 画廊交互逻辑
+// ==========================================
+const currentImageIndex = ref(0)
+
+const nextImage = () => {
+  if (!note.value?.imageUrls) return
+  if (currentImageIndex.value < note.value.imageUrls.length - 1) {
+    currentImageIndex.value++
+  }
 }
 
-watch(activeTab, () => {
-  feedList.value = [] // 切换 Tab 清空列表
-  loadUserNotes()
-})
+const prevImage = () => {
+  if (currentImageIndex.value > 0) {
+    currentImageIndex.value--
+  }
+}
 </script>
 
 <template>
-  <div class="min-h-screen bg-white">
-    <!-- 顶部背景图 -->
-    <div class="h-48 md:h-64 overflow-hidden relative">
-      <img :src="userInfo.bgImage" class="w-full h-full object-cover opacity-90">
-      <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+  <div class="min-h-screen bg-white md:bg-gray-50 flex items-center justify-center py-0 md:py-8">
 
-      <!-- 返回按钮 -->
-      <button @click="$router.back()"
-        class="absolute top-4 left-4 text-white bg-black/20 p-2 rounded-full backdrop-blur-md">
-        <div class="i-heroicons-arrow-left w-6 h-6"></div>
-      </button>
+    <!-- 404 错误处理 -->
+    <div v-if="error" class="text-center">
+      <div class="text-6xl mb-4">🛸</div>
+      <h1 class="text-2xl font-bold text-gray-800">笔记好像飞走了</h1>
+      <NuxtLink to="/" class="text-red-500 hover:underline mt-4 block">返回首页</NuxtLink>
     </div>
 
-    <!-- 个人信息卡片 -->
-    <div class="max-w-5xl mx-auto px-4 relative -mt-16 mb-6">
-      <div class="flex flex-col md:flex-row items-end md:items-center gap-4">
-        <img :src="userInfo.avatar"
-          class="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-white shadow-md z-10 bg-white">
+    <!-- 详情卡片 -->
+    <div v-else-if="note"
+      class="bg-white md:rounded-2xl md:shadow-lg w-full max-w-6xl overflow-hidden flex flex-col md:flex-row min-h-[80vh] md:h-[85vh] border border-gray-100">
 
-        <div class="flex-1 text-white md:text-gray-800 mb-2 md:mb-0 md:mt-16">
-          <h1 class="text-2xl font-bold">{{ userInfo.nickname }}</h1>
-          <p class="text-sm opacity-90 md:text-gray-500 font-mono mt-1">小红书号: {{ userInfo.id }}</p>
+      <!-- 左侧：图片画廊 -->
+      <div class="w-full md:w-3/5 bg-black relative flex items-center justify-center h-[50vh] md:h-auto select-none">
+
+        <!-- 图片显示 -->
+        <img :src="note.imageUrls?.[currentImageIndex]"
+          class="max-w-full max-h-full object-contain transition-opacity duration-300" >
+
+        <!-- 左右切换按钮 (仅当有多张图时显示) -->
+        <div v-if="note.imageUrls && note.imageUrls.length > 1"
+          class="absolute inset-0 flex items-center justify-between px-4 pointer-events-none">
+          <button class="pointer-events-auto bg-white/20 hover:bg-white/40 text-white rounded-full p-2 backdrop-blur-md transition-opacity"
+            :class="{ 'opacity-0 cursor-default': currentImageIndex === 0 }"
+            @click="prevImage">
+            <div class="i-heroicons-chevron-left w-6 h-6">←</div>
+          </button>
+
+          <button class="pointer-events-auto bg-white/20 hover:bg-white/40 text-white rounded-full p-2 backdrop-blur-md transition-opacity"
+            :class="{ 'opacity-0 cursor-default': currentImageIndex === (note.imageUrls.length - 1) }"
+            @click="nextImage">
+            <div class="i-heroicons-chevron-right w-6 h-6">→</div>
+          </button>
         </div>
 
-        <div class="flex gap-2 mb-2 md:mt-16">
+        <!-- 底部指示点 -->
+        <div v-if="note.imageUrls && note.imageUrls.length > 1" class="absolute bottom-6 flex gap-2">
+          <div v-for="(_, idx) in note.imageUrls" :key="idx" class="w-2 h-2 rounded-full transition-all duration-300"
+            :class="idx === currentImageIndex ? 'bg-white w-4' : 'bg-white/40'"/>
+        </div>
+      </div>
+
+      <!-- 右侧：内容交互区 -->
+      <div class="w-full md:w-2/5 flex flex-col h-full bg-white relative">
+
+        <!-- 顶部作者栏 -->
+        <div class="p-5 flex items-center justify-between border-b border-gray-50 sticky top-0 bg-white z-10">
+          <div class="flex items-center gap-3">
+            <div class="p-0.5 border border-gray-200 rounded-full">
+              <img :src="note.authorAvatar" class="w-9 h-9 rounded-full object-cover">
+            </div>
+            <span class="font-bold text-gray-800 text-sm">{{ note.authorName }}</span>
+          </div>
           <button
-            class="px-6 py-2 bg-red-500 text-white rounded-full font-bold shadow-md hover:bg-red-600 transition">关注</button>
-          <button
-            class="px-4 py-2 border border-gray-300 rounded-full font-bold bg-white text-gray-700 hover:bg-gray-50">私信</button>
+            class="text-red-500 font-bold text-sm border border-red-500 px-5 py-1.5 rounded-full hover:bg-red-50 transition">
+            关注
+          </button>
+        </div>
+
+        <!-- 滚动内容区 -->
+        <div class="flex-1 overflow-y-auto p-6 scrollbar-thin">
+          <h1 class="text-xl font-bold text-gray-900 mb-3 leading-snug">
+            {{ note.title }}
+          </h1>
+
+          <p class="text-gray-700 whitespace-pre-wrap leading-relaxed text-base">
+            {{ note.content }}
+          </p>
+
+          <div class="mt-6 text-gray-400 text-xs flex justify-between">
+            <span>发布于 {{ new Date(note.createdAt || Date.now()).toLocaleDateString() }}</span>
+            <span>IP属地：未知</span>
+          </div>
+
+          <hr class="my-6 border-gray-100" >
+
+          <!-- 评论区占位 -->
+          <div class="space-y-4">
+            <p class="text-sm text-gray-500 font-bold">共 0 条评论</p>
+            <div class="flex flex-col items-center justify-center py-12 text-gray-300 gap-2">
+              <div class="text-4xl opacity-50">💬</div>
+              <div class="text-xs">还没有人评论，快来抢沙发～</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部操作栏 -->
+        <div
+          class="p-4 border-t border-gray-100 flex items-center justify-between bg-white absolute bottom-0 w-full md:static z-20">
+          <div class="flex items-center gap-1 bg-gray-100 rounded-full px-4 py-2 flex-1 mr-4">
+            <span class="text-gray-400">✎</span>
+            <input type="text" placeholder="说点什么..."
+              class="bg-transparent border-none outline-none text-sm w-full placeholder-gray-400 text-gray-700">
+          </div>
+
+          <div class="flex items-center gap-5 text-gray-600">
+
+            <!-- [集成] 点赞按钮组件 -->
+            <div class="flex flex-col items-center gap-0.5">
+              <LikeButton :id="note.id" :initial-liked="note.isLiked" :initial-count="note.likeCount" />
+            </div>
+
+            <button class="flex items-center gap-1 hover:text-yellow-500 transition group cursor-pointer">
+              <div class="i-heroicons-star w-6 h-6 group-hover:scale-110 transition-transform">⭐</div>
+              <span class="text-xs font-medium tabular-nums">收藏</span>
+            </button>
+
+            <button class="flex items-center gap-1 hover:text-blue-500 transition group cursor-pointer">
+              <div class="i-heroicons-chat-bubble-oval-left w-6 h-6 group-hover:scale-110 transition-transform">💬</div>
+              <span class="text-xs font-medium tabular-nums">评论</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- 简介与数据 -->
-      <div class="mt-4">
-        <p class="text-gray-600 whitespace-pre-wrap">{{ userInfo.bio }}</p>
-        <div class="flex gap-6 mt-4 text-sm">
-          <div><span class="font-bold text-gray-900">{{ userInfo.following }}</span> <span
-              class="text-gray-500">关注</span></div>
-          <div><span class="font-bold text-gray-900">{{ userInfo.followers }}</span> <span
-              class="text-gray-500">粉丝</span></div>
-          <div><span class="font-bold text-gray-900">{{ userInfo.likesAndCollects }}</span> <span
-              class="text-gray-500">获赞与收藏</span></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Sticky Tabs -->
-    <div class="sticky top-0 bg-white z-20 border-b border-gray-100 shadow-sm">
-      <div class="max-w-5xl mx-auto flex justify-center md:justify-start gap-8 px-4">
-        <button v-for="(tab, idx) in ['笔记', '收藏', '赞过']" :key="idx" @click="activeTab = idx"
-          class="py-3 px-2 text-sm font-bold relative transition-colors"
-          :class="activeTab === idx ? 'text-gray-900' : 'text-gray-400 hover:text-gray-600'">
-          {{ tab }}
-          <div v-if="activeTab === idx"
-            class="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-red-500 rounded-full"></div>
-        </button>
-      </div>
-    </div>
-
-    <!-- 内容列表 -->
-    <div class="max-w-5xl mx-auto px-2 md:px-4 py-4 min-h-[500px]">
-      <MasonryFeed :items="feedList" :is-loading="false" :load-more="loadUserNotes" />
-      <!-- 空状态 -->
-      <div v-if="feedList.length === 0" class="flex flex-col items-center justify-center py-20 text-gray-300">
-        <div class="text-4xl mb-2">📂</div>
-        <p class="text-sm">空空如也</p>
-      </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 自定义滚动条样式 */
+.scrollbar-thin::-webkit-scrollbar {
+  width: 5px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: #e5e5e5;
+  border-radius: 20px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background-color: #d4d4d4;
+}
+</style>

@@ -1,20 +1,9 @@
 ﻿namespace BKRedNote.Web.BFF.Models;
 
-// 最终返回给前端的数据
-public class FeedItemViewModel
-{
-    public string Id { get; set; } = string.Empty;
-    public string Title { get; set; } = string.Empty;
-    public string CoverImage { get; set; } = string.Empty;
-    public string AuthorName { get; set; } = string.Empty;
-    public string AuthorAvatar { get; set; } = string.Empty;
-    public int LikeCount { get; set; }
+// 1. [新增] 交互状态 DTO (对应 Social Service 返回的数据)
+public record InteractionStateDto(bool IsLiked, int Count);
 
-    // [聚合字段] 当前用户是否点赞
-    public bool IsLiked { get; set; }
-}
-
-// 辅助 DTO：用于反序列化 Content Service 的返回结果
+// 2. [修改] NoteDto 补全 CreatedAt
 public class NoteDto
 {
     public long Id { get; set; }
@@ -24,4 +13,18 @@ public class NoteDto
     public string AuthorName { get; set; } = string.Empty;
     public string AuthorAvatar { get; set; } = string.Empty;
     public int LikeCount { get; set; }
+
+    // [关键修复] 添加 CreatedAt，否则详情页会报错
+    public DateTime CreatedAt { get; set; }
+}
+
+public class FeedItemViewModel
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string CoverImage { get; set; } = string.Empty;
+    public string AuthorName { get; set; } = string.Empty;
+    public string AuthorAvatar { get; set; } = string.Empty;
+    public int LikeCount { get; set; }
+    public bool IsLiked { get; set; }
 }

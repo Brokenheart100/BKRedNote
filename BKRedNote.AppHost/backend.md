@@ -1,6 +1,4 @@
-
 ---
-
 ### 一、 总体逻辑架构 (Logical Architecture)
 
 我们将系统拆分为多个微服务，由 .NET Aspire 的 `AppHost` 统一编排。
@@ -26,7 +24,7 @@ graph TD
 
         ContentSvc --> MQ[RabbitMQ]
         SocialSvc --> MQ
-      
+    
         MQ --> BackgroundWorker[Async Worker]
     end
 
@@ -39,9 +37,7 @@ graph TD
         BackgroundWorker --> OSS[(MinIO/S3)]
     end
 ```
-
 ---
-
 ### 二、 详细技术栈与库选型 (Libraries & Stack)
 
 这是构建企业级 .NET 系统最推荐的“黄金组合”。
@@ -226,7 +222,7 @@ public static IHostApplicationBuilder AddEventBus(this IHostApplicationBuilder b
     builder.Services.AddMassTransit(x =>
     {
         x.SetKebabCaseEndpointNameFormatter();
-      
+    
         // 自动发现当前程序集中的 Consumer
         x.AddConsumers(Assembly.GetEntryAssembly());
 
@@ -272,7 +268,7 @@ public class NoteCreatedConsumer : IConsumer<NoteCreatedEvent>
     public async Task Consume(ConsumeContext<NoteCreatedEvent> context)
     {
         var msg = context.Message;
-      
+    
         var doc = new NoteIndexModel 
         { 
             Id = msg.Id, 

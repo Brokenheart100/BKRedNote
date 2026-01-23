@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace BKRedNote.Web.BFF.Controllers;
+namespace BKRedNote.Service.Search.Controllers;
 
 [ApiController]
 [Route("[controller]")]

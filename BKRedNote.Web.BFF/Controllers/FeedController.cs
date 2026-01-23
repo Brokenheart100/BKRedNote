@@ -1,114 +1,193 @@
 ﻿using BKRedNote.Shared.Models;
-using BKRedNote.Web.BFF.Models;
+using BKRedNote.Web.BFF.Apis;    // Refit 接口
+using BKRedNote.Web.BFF.Mappers; // Mapperly 映射器
+using BKRedNote.Web.BFF.Models;  // ViewModels
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Net.Http.Headers;
+using System.Security.Claims;
 
 namespace BKRedNote.Web.BFF.Controllers;
-
-public record InteractionStateDto(bool IsLiked, int Count);
 
 [ApiController]
 [Route("api/bff")]
 public class FeedController : ControllerBase
 {
-    private readonly IHttpClientFactory _clientFactory;
+    private readonly IContentApi _contentApi;
+    private readonly ISocialApi _socialApi;
+    private readonly ISearchApi _searchApi; // [新增]
     private readonly ILogger<FeedController> _logger;
 
-    public FeedController(IHttpClientFactory clientFactory, ILogger<FeedController> logger)
+    public FeedController(
+        IContentApi contentApi,
+        ISocialApi socialApi,
+        ISearchApi searchApi, // [新增]
+        ILogger<FeedController> logger)
     {
-        _clientFactory = clientFactory;
+        _contentApi = contentApi;
+        _socialApi = socialApi;
+        _searchApi = searchApi; // [新增]
         _logger = logger;
     }
 
+    /// <summary>
+    /// 获取首页瀑布流 (聚合 Content + Social)
+    /// </summary>
     [HttpGet("feed")]
+    [AllowAnonymous]
     public async Task<Result<List<FeedItemViewModel>>> GetFeed([FromQuery] int page = 1)
     {
-        // 1. 获取 Content Service 客户端 (Aspire 服务发现)
-        var contentClient = _clientFactory.CreateClient("content-client");
+        var notesResponse = await _contentApi.GetFeedAsync(page);
 
-        // 2. 调用 Content Service 获取笔记列表
-        var notesResponse = await contentClient.GetFromJsonAsync<Result<List<NoteDto>>>($"/api/note/feed?page={page}");
-
-        if (notesResponse == null || !notesResponse.IsSuccess || notesResponse.Data == null || notesResponse.Data.Count == 0)
+        if (notesResponse == null || !notesResponse.IsSuccess || notesResponse.Data == null)
         {
-            return Result<List<FeedItemViewModel>>.Success(new List<FeedItemViewModel>());
+            return Result<List<FeedItemViewModel>>.Success([]);
         }
 
         var notes = notesResponse.Data;
 
-        // 3. 尝试获取当前用户 ID
-        // 在微服务内网中，Gateway 已经把 UserID 解析并放入了 "X-User-Id" 头
-        // 如果 header 不存在，说明用户未登录（因为 Gateway 允许匿名访问该路由）
-        var userIdStr = Request.Headers["X-User-Id"].ToString();
-        var userToken = Request.Headers["Authorization"].ToString(); // 获取 Bearer Token 用于透传
+        // 调用聚合逻辑
+        var socialMap = await EnrichWithSocialStatus(notes);
 
-        Dictionary<string, InteractionStateDto> socialMap = new(); // 修改类型
+        var viewModelList = notes
+            .Select(note => note.ToViewModel(socialMap))
+            .ToList();
 
-        // 4. [聚合逻辑] 如果用户已登录，去 Social Service 查点赞状态
+        return Result<List<FeedItemViewModel>>.Success(viewModelList);
+    }
+
+    /// <summary>
+    /// [新增] 搜索笔记 (聚合 Search + Social)
+    /// </summary>
+    [HttpGet("search")]
+    [AllowAnonymous]
+    public async Task<Result<List<FeedItemViewModel>>> Search([FromQuery] string q)
+    {
+        if (string.IsNullOrWhiteSpace(q)) return Result<List<FeedItemViewModel>>.Success([]);
+
+        // 1. 调用搜索服务
+        var searchRes = await _searchApi.SearchNotesAsync(q);
+
+        if (!searchRes.IsSuccess || searchRes.Data == null)
+        {
+            return Result<List<FeedItemViewModel>>.Success([]);
+        }
+
+        var notes = searchRes.Data;
+
+        // 2. 调用聚合逻辑 (复用)
+        var socialMap = await EnrichWithSocialStatus(notes);
+
+        // 3. 映射返回
+        var viewModelList = notes
+            .Select(note => note.ToViewModel(socialMap))
+            .ToList();
+
+        return Result<List<FeedItemViewModel>>.Success(viewModelList);
+    }
+
+    /// <summary>
+    /// 获取笔记详情 (聚合 Content + Social)
+    /// </summary>
+    [HttpGet("note/{id}")]
+    [AllowAnonymous]
+    public async Task<Result<NoteDetailViewModel>> GetNoteDetail(string id)
+    {
+        var noteRes = await _contentApi.GetNoteDetailAsync(id);
+
+        if (noteRes == null || !noteRes.IsSuccess || noteRes.Data == null)
+        {
+            return Result<NoteDetailViewModel>.Failure("笔记不存在", 404);
+        }
+
+        var note = noteRes.Data;
+        var isLiked = false;
+        var likeCount = note.LikeCount;
+
+        var userIdStr = GetCurrentUserId();
+        var token = Request.Headers["Authorization"].ToString();
+
         if (!string.IsNullOrEmpty(userIdStr))
         {
             try
             {
-                var socialClient = _clientFactory.CreateClient("social-client");
+                var socialRes = await _socialApi.GetBatchStatusAsync(
+                    new { TargetIds = new[] { id } },
+                    userIdStr,
+                    token
+                );
 
-                // 构造批量查询请求
-                var requestMsg = new HttpRequestMessage(HttpMethod.Post, "/api/social/status/batch");
-
-                // [关键] 透传 Token，因为 Social Service 需要鉴权
-                if (!string.IsNullOrEmpty(userToken))
+                if (socialRes.IsSuccess && socialRes.Data != null && socialRes.Data.TryGetValue(id, out var state))
                 {
-                    // 去掉 "Bearer " 前缀重新添加，或者直接透传
-                    if (AuthenticationHeaderValue.TryParse(userToken, out var headerValue))
-                    {
-                        requestMsg.Headers.Authorization = headerValue;
-                    }
-                }
-                // 同时也透传 X-User-Id，有些服务可能直接读这个
-                requestMsg.Headers.Add("X-User-Id", userIdStr);
-
-                // 提取 ID 列表
-                var targetIds = notes.Select(n => n.Id.ToString()).ToList();
-                requestMsg.Content = JsonContent.Create(new { TargetIds = targetIds });
-
-                var socialResponse = await socialClient.SendAsync(requestMsg);
-                if (socialResponse.IsSuccessStatusCode)
-                {
-                    // [修改] 反序列化为 InteractionStateDto
-                    var result = await socialResponse.Content.ReadFromJsonAsync<Result<Dictionary<string, InteractionStateDto>>>();
-                    if (result != null && result.IsSuccess)
-                    {
-                        socialMap = result.Data!;
-                    }
+                    isLiked = state.IsLiked;
+                    likeCount = state.Count;
                 }
             }
             catch (Exception ex)
             {
-                // [错误降级] Social 服务挂了不应该影响 Feed 流展示，只记录日志
-                _logger.LogWarning(ex, "调用 Social Service 失败，降级为未点赞状态");
+                _logger.LogWarning(ex, "BFF 获取详情页点赞状态失败");
             }
         }
 
-        // 5. [内存合并] 组装最终数据
-        var viewModelList = notes.Select(note =>
+        var vm = new NoteDetailViewModel
         {
-            // 尝试从 Social Map 获取状态
-            var hasSocialInfo = socialMap.TryGetValue(note.Id.ToString(), out var socialInfo);
+            Id = note.Id.ToString(),
+            Title = note.Title,
+            Content = note.Content,
+            CoverImage = note.CoverImage,
+            ImageUrls = note.ImageUrls,
+            AuthorName = note.AuthorName,
+            AuthorAvatar = note.AuthorAvatar,
+            LikeCount = likeCount,
+            IsLiked = isLiked,
+            CreatedAt = note.CreatedAt
+        };
 
-            return new FeedItemViewModel
+        return Result<NoteDetailViewModel>.Success(vm);
+    }
+
+    // --- 私有辅助方法 ---
+
+    // 聚合点赞状态的核心逻辑 (提取出来复用)
+    private async Task<Dictionary<string, InteractionStateDto>> EnrichWithSocialStatus(List<NoteDto> notes)
+    {
+        Dictionary<string, InteractionStateDto> socialMap = new();
+
+        var userIdStr = GetCurrentUserId();
+        // 如果没登录或者没数据，直接返回空字典
+        if (string.IsNullOrEmpty(userIdStr) || notes.Count == 0) return socialMap;
+
+        var token = Request.Headers["Authorization"].ToString();
+
+        try
+        {
+            var targetIds = notes.Select(n => n.Id.ToString()).ToList();
+
+            var socialRes = await _socialApi.GetBatchStatusAsync(
+                new { TargetIds = targetIds },
+                userIdStr,
+                token
+            );
+
+            if (socialRes.IsSuccess && socialRes.Data != null)
             {
-                Id = note.Id.ToString(),
-                Title = note.Title,
-                CoverImage = note.CoverImage,
-                AuthorName = note.AuthorName,
-                AuthorAvatar = note.AuthorAvatar,
+                socialMap = socialRes.Data;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "BFF 调用 Social Service 失败，降级为默认状态");
+        }
 
-                // [关键] 优先使用 Redis 的实时计数，如果没有则回退到数据库的旧值
-                LikeCount = hasSocialInfo ? socialInfo.Count : note.LikeCount,
+        return socialMap;
+    }
 
-                IsLiked = hasSocialInfo && socialInfo.IsLiked
-            };
-        }).ToList();
-
-        return Result<List<FeedItemViewModel>>.Success(viewModelList);
+    private string? GetCurrentUserId()
+    {
+        if (Request.Headers.TryGetValue("X-User-Id", out var headerId))
+        {
+            return headerId.ToString();
+        }
+        return User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst("sub")?.Value;
     }
 }
