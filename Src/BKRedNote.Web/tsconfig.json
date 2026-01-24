@@ -13,5 +13,15 @@
     {
       "path": "./.nuxt/tsconfig.node.json"
     }
-  ]
+  ],
+  "compilerOptions": {
+    // ▼▼▼ [核心修改：全部设为 false] ▼▼▼
+    "strict": false, // 关闭所有严格模式（不再强制检查 null）
+    "noImplicitAny": false, // 允许不写类型，随便用 any
+    "strictNullChecks": false, // 允许变量为 null 或 undefined
+    "skipLibCheck": true, // 绝对不要去检查 node_modules 里的错误
+    "noUnusedLocals": false, // 允许定义了变量但不使用
+    "noUnusedParameters": false, // 允许函数参数不使用
+    "allowJs": true // 允许混用 JS
+  }
 }

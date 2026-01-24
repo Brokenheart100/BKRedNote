@@ -39,11 +39,11 @@ const openDetail = (note: NoteDto) => {
     // window.history.pushState({}, '', `/note/${note.id}`)
 }
 
-const handleModalClose = () => {
-    isDetailOpen.value = false
-    // (可选) 恢复 URL
-    // window.history.pushState({}, '', '/')
-}
+// const handleModalClose = () => {
+//     isDetailOpen.value = false
+//     // (可选) 恢复 URL
+//     // window.history.pushState({}, '', '/')
+// }
 
 // 4. 图片 URL 处理 (Docker 内部解析)
 const resolveCoverUrl = (path: string) => {
@@ -108,45 +108,48 @@ const handleLogout = () => {
         <!-- 导航栏：企业级吸顶效果 -->
         <header
             class="bg-white dark:bg-[#1a1a1a] border-b border-gray-100 dark:border-gray-800 sticky top-0 z-50 transition-colors">
-            <div class="max-w-480 mx-auto px-4 sm:px-6 lg:px-12">
-                <div class="flex justify-between items-center h-16 gap-4">
+            <UContainer :ui="{ constrained: 'max-w-[1920px]' }">
+                <div class="max-w-480 mx-auto px-4 sm:px-6 lg:px-12">
+                    <div class="flex justify-between items-center h-16 gap-4">
 
-                    <!-- Logo Section -->
-                    <div class="flex items-center cursor-pointer shrink-0" @click="router.push('/')">
-                        <h1 class="text-2xl font-black text-primary-500 tracking-tighter">RedNote</h1>
-                    </div>
+                        <!-- Logo Section -->
+                        <div class="flex items-center cursor-pointer shrink-0" @click="router.push('/')">
+                            <h1 class="text-2xl font-black text-primary-500 tracking-tighter">RedNote</h1>
+                        </div>
 
-                    <!-- Search Section：使用 UInput -->
-                    <div class="hidden md:flex flex-1 max-w-2xl">
-                        <UInput v-model="searchRef" icon="i-heroicons-magnifying-glass" size="md" color="neutral"
-                            variant="subtle" placeholder="探索你感兴趣的内容..." class="w-full" :ui="{ root: 'rounded-full' }"
-                            @keyup.enter="handleSearch">
-                            <template #trailing>
-                                <UKbd size="sm">Enter</UKbd>
+                        <!-- Search Section：使用 UInput -->
+                        <div class="hidden md:flex flex-1 max-w-2xl">
+                            <UInput v-model="searchRef" icon="i-heroicons-magnifying-glass" size="md" color="neutral"
+                                variant="subtle" placeholder="探索你感兴趣的内容..." class="w-full"
+                                :ui="{ root: 'rounded-full' }" @keyup.enter="handleSearch">
+                                <template #trailing>
+                                    <UKbd size="sm">Enter</UKbd>
+                                </template>
+                            </UInput>
+                        </div>
+
+                        <!-- Action Section：使用 UButton 和 UAvatar -->
+                        <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+                            <UButton icon="i-heroicons-plus-circle" label="发布" color="primary" variant="solid"
+                                class="hidden sm:flex font-bold" @click="router.push('/publish')" />
+
+                            <template v-if="userStore.isLoggedIn">
+                                <div class="flex items-center gap-3 pl-2 border-l border-gray-200 dark:border-gray-700">
+                                    <UAvatar :src="userStore.userInfo?.avatar"
+                                        :alt="userStore.userInfo?.nickname || 'User'" size="sm"
+                                        class="cursor-pointer ring-2 ring-transparent hover:ring-primary-500 transition-all" />
+                                    <UButton variant="ghost" color="neutral" size="sm" label="退出"
+                                        @click="handleLogout" />
+                                </div>
                             </template>
-                        </UInput>
-                    </div>
 
-                    <!-- Action Section：使用 UButton 和 UAvatar -->
-                    <div class="flex items-center gap-2 sm:gap-4 shrink-0">
-                        <UButton icon="i-heroicons-plus-circle" label="发布" color="primary" variant="solid"
-                            class="hidden sm:flex font-bold" @click="router.push('/publish')" />
-
-                        <template v-if="userStore.isLoggedIn">
-                            <div class="flex items-center gap-3 pl-2 border-l border-gray-200 dark:border-gray-700">
-                                <UAvatar :src="userStore.userInfo?.avatar" :alt="userStore.userInfo?.nickname || 'User'"
-                                    size="sm"
-                                    class="cursor-pointer ring-2 ring-transparent hover:ring-primary-500 transition-all" />
-                                <UButton variant="ghost" color="neutral" size="sm" label="退出" @click="handleLogout" />
-                            </div>
-                        </template>
-
-                        <template v-else>
-                            <UButton label="登录" color="primary" variant="ghost" class="font-bold" to="/login" />
-                        </template>
+                            <template v-else>
+                                <UButton label="登录" color="primary" variant="ghost" class="font-bold" to="/login" />
+                            </template>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </UContainer>
         </header>
 
         <!-- 瀑布流内容区 -->

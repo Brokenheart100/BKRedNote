@@ -3,6 +3,8 @@ import type { NoteDto } from '~/types/note'
 import { useIntersectionObserver, useWindowSize } from '@vueuse/core'
 import { ref, computed, watch, onMounted } from 'vue'
 import { consola } from 'consola'
+import NoteCardSkeleton from './NoteCardSkeleton.vue'
+import NoteCard from './NoteCard.vue'
 
 
 const props = defineProps<{
@@ -105,23 +107,30 @@ useIntersectionObserver(
 
 <template>
     <div class="w-full">
-        <!-- 瀑布流主容器 -->
-        <div class="flex gap-4 items-start">
+        <!-- 状态 A: 初始加载且无数据时，显示骨架屏网格 -->
+        <div v-if="items.length === 0 && isLoading" class="flex gap-4 items-start">
+            <div v-for="i in columnCount" :key="`skeleton-col-${i}`" class="flex-1 flex flex-col gap-4">
+                <!-- 每列显示 3 个随机高度的骨架卡片 -->
+                <NoteCardSkeleton v-for="j in 3" :key="j" />
+            </div>
+        </div>
+
+        <!-- 状态 B: 正常瀑布流展示 -->
+        <div v-else class="flex gap-4 items-start">
             <div v-for="(col, colIdx) in columns" :key="colIdx" class="flex-1 flex flex-col gap-4">
                 <TransitionGroup name="fade-slide">
-                    <!-- 使用自动引入的组件名 -->
-                    <BusinessNoteCard v-for="note in col" :key="note.id" :note="note" @click="handleCardClick(note)" />
+                    <NoteCard v-for="note in col" :key="note.id" :note="note" @click="handleCardClick(note)" />
                 </TransitionGroup>
             </div>
         </div>
 
-        <!-- 底部状态栏 (使用 Nuxt UI 风格) -->
+        <!-- 底状态栏：触底加载更多时的骨架 (可选，或保留现有的转圈) -->
         <div ref="bottomRef" class="py-12 flex justify-center items-center gap-2">
-            <template v-if="isLoading">
+            <template v-if="isLoading && items.length > 0">
                 <UIcon name="i-heroicons-arrow-path" class="w-5 h-5 animate-spin text-primary-500" />
-                <span class="text-sm text-gray-500 font-medium">正在发现更多美好...</span>
+                <span class="text-sm text-gray-500 font-medium">加载更多...</span>
             </template>
-            <div v-else class="h-1 w-full max-w-25 bg-gray-100 rounded-full" />
+            <div v-else-if="!isLoading" class="h-1 w-full max-w-25 bg-gray-100 dark:bg-zinc-800 rounded-full" />
         </div>
     </div>
 </template>

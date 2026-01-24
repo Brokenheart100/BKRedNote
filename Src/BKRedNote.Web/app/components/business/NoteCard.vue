@@ -28,9 +28,8 @@ const goDetail = () => {
         <div class="relative w-full bg-gray-100 overflow-hidden">
             <!-- 动态占位 -->
             <div :style="{ paddingBottom: `${aspectRatio * 100}%` }" />
-
-            <img :src="note.coverUrl" loading="lazy" :alt="note.title"
-                class="absolute top-0 left-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
+            <NuxtImg :src="note.coverUrl" alt="cover" width="300" format="webp" loading="lazy"
+                class="absolute top-0 left-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
 
             <!-- 视频标识 -->
             <div v-if="note.coverHeight > 800"
@@ -46,11 +45,14 @@ const goDetail = () => {
             </h3>
 
             <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2 overflow-hidden">
-                    <UAvatar :src="note.authorAvatar" :alt="note.authorName" size="xs" :ui="{ root: 'rounded-full' }"
-                        class="w-6 h-6 shrink-0" />
-                    <span class="text-[11px] text-gray-500 truncate font-medium">{{ note.authorName }}</span>
-                </div>
+                <UUser :name="note.authorName" :avatar="{
+                    src: note.authorAvatar,
+                    alt: note.authorName,
+                    size: 'xs'
+                }" :ui="{
+                    root: 'gap-2 overflow-hidden max-w-[120px]',
+                    name: 'text-[11px] font-medium truncate text-gray-600 dark:text-gray-400'
+                }" />
 
                 <!-- 自动引入的组件 -->
                 <CommonLikeButton :id="note.id" :initial-liked="note.isLiked" :initial-count="note.likeCount" />

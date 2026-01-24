@@ -5,7 +5,16 @@ public record CreateNoteCommand(
     string Title,
     string Content,
     string CoverImage,
-    List<string> ImageUrls
+    List<string> ImageUrls,
+        List<string> Tags
+);
+
+public record CreateNoteRequest(
+    string Title,
+    string Content,
+    string CoverImage,
+    List<string> ImageUrls,
+    List<string> Tags // [新增]
 );
 
 // 2. Event (我们要发送给 MQ 的事件)

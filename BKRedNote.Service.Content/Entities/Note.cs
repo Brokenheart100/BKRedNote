@@ -19,6 +19,7 @@ public class Note : Entity
 
     public bool IsVideo { get; set; }
     public int LikeCount { get; set; }
+    public List<string> Tags { get; set; } = []; // [新增]
 
     // 状态: 0=草稿, 1=审核中, 2=已发布, 3=审核失败
     public int Status { get; set; } = 1;

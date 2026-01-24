@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+﻿using Amazon.Runtime.Internal;
 using BKRedNote.Service.Content.Data;
 using BKRedNote.Service.Content.Entities;
 using BKRedNote.Shared.Events;
@@ -6,6 +6,7 @@ using BKRedNote.Shared.Models;
 using IdGen;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using Wolverine;
 using Wolverine.Attributes;
 using Wolverine.Http;
@@ -21,6 +22,7 @@ public static class CreateNoteEndpoint
         CreateNoteCommand cmd,
         ContentDbContext db,
         IIdGenerator<long> idGen,
+        CreateNoteRequest request,
         ILogger<Note> logger,
         ClaimsPrincipal user
     )
@@ -50,6 +52,7 @@ public static class CreateNoteEndpoint
             CoverImage = cmd.CoverImage ?? "",
             ImageUrls = cmd.ImageUrls ?? [],
             CreatedAt = DateTime.UtcNow,
+            Tags = request.Tags ?? [],
             Status = 1
         };
 
@@ -64,13 +67,9 @@ public static class CreateNoteEndpoint
         logger.LogInformation("✅ [Content-DB] 笔记已持久化. NoteId: {NoteId}", note.Id);
 
         var evt = new NoteCreatedEvent(
-            note.Id,
-            note.Title,
-            note.Content,
-            note.CoverImage,
-            note.AuthorId,
-            note.AuthorName,
-            note.CreatedAt
+            note.Id, note.Title, note.Content,
+            note.CoverImage, note.Tags, // [关键]
+            note.AuthorId, note.AuthorName, note.CreatedAt
         );
 
         // [新增调试] 5. 确认消息即将进入 Outbox

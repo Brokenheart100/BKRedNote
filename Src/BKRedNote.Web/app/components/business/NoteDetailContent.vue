@@ -1,150 +1,121 @@
 <script setup lang="ts">
-import { useNoteApi } from '~/composables/api/note'
-import type { NoteDto } from '~/types/note'
-import LikeButton from '~/components/common/LikeButton.vue'
 import { consola } from 'consola'
+import { useNoteApi } from '~/composables/api/note';
+import type { NoteDto } from '~/types/note'
 
-const props = defineProps<{
-    noteId: string
-}>()
-
+const props = defineProps<{ noteId: string }>()
 const noteApi = useNoteApi()
 const config = useRuntimeConfig()
 const gatewayBase = config.public.apiBase as string
 
-// 状态
+// 1. 状态管理
 const note = ref<NoteDto | null>(null)
 const loading = ref(true)
-const currentImageIndex = ref(0)
 
-// 图片处理
+// 2. 图片处理函数
 const fixUrl = (path: string) => {
     if (!path) return 'https://placehold.co/600x400?text=No+Image'
     if (path.startsWith('http')) return path.replace('http://minio:', 'http://localhost:')
     return `${gatewayBase}/api/file/image/${path}`
 }
 
-// 加载数据
 onMounted(async () => {
     loading.value = true
     try {
-        // 这里用 $api 而不是 useAsyncData，因为是在客户端动态加载
         const res = await noteApi.getDetail(props.noteId)
         if (res.isSuccess && res.data) {
             const item = res.data
             note.value = {
                 ...item,
-                coverUrl: fixUrl(item.coverImage),
-                imageUrls: (item.imageUrls && item.imageUrls.length > 0)
-                    ? item.imageUrls.map(fixUrl)
-                    : [fixUrl(item.coverImage)],
-                authorName: item.authorName || 'Momo',
+                imageUrls: (item.imageUrls?.length ? item.imageUrls : [item.coverImage]).map(fixUrl),
+                authorName: item.authorName || '匿名用户',
                 authorAvatar: item.authorAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${item.authorId}`,
                 isLiked: !!item.isLiked,
-                likeCount: item.likeCount || 0
+                likeCount: item.likeCount || 0,
+                tags: item.tags || []
             } as NoteDto
         }
     } catch (e) {
-        consola.error('加载详情失败', e)
+        consola.error('[Detail] Error:', e)
     } finally {
         loading.value = false
     }
 })
-
-// 切换图片
-const nextImage = () => {
-    if (!note.value?.imageUrls) return
-    if (currentImageIndex.value < note.value.imageUrls.length - 1) currentImageIndex.value++
-}
-const prevImage = () => {
-    if (currentImageIndex.value > 0) currentImageIndex.value--
-}
 </script>
 
 <template>
-    <div class="bg-white w-full h-full flex flex-col md:flex-row overflow-hidden relative">
+    <div class="bg-white dark:bg-zinc-900 w-full h-full flex flex-col md:flex-row overflow-hidden relative">
 
         <!-- 加载状态 -->
-        <div v-if="loading" class="absolute inset-0 flex items-center justify-center bg-white z-50">
-            <UIcon name="i-heroicons-arrow-path" class="w-10 h-10 animate-spin text-gray-400" />
+        <div v-if="loading" class="absolute inset-0 flex items-center justify-center bg-white dark:bg-zinc-900 z-50">
+            <UIcon name="i-heroicons-arrow-path" class="w-10 h-10 animate-spin text-primary-500" />
         </div>
 
-        <div v-else-if="note" class="flex flex-col md:flex-row w-full h-full">
-            <!-- 左侧：图片画廊 -->
+        <template v-else-if="note">
+            <!-- 左侧：图片展示区 (按照官网示例重构) -->
+            <div class="w-full md:w-3/5 bg-black flex items-center justify-center relative group select-none">
+
+                <!-- 
+                  [企业级规范写法]
+                  - v-slot="{ item }": 遵循官网默认插槽用法
+                  - arrows / indicators: 开启内置组件
+                  - :prev-button / :next-button: 使用对象形式配置按钮样式，避开 TS 插槽报错
+                -->
+                <UCarousel v-if="note.imageUrls?.length" v-slot="{ item }" :items="note.imageUrls" arrows indicators
+                    :prev-button="{
+                        color: 'neutral',
+                        variant: 'subtle',
+                        icon: 'i-heroicons-chevron-left-20-solid',
+                        class: 'rounded-full bg-black/20 backdrop-blur-md opacity-0 group-hover:opacity-100 transition-opacity ml-4'
+                    }" :next-button="{
+                        color: 'neutral',
+                        variant: 'subtle',
+                        icon: 'i-heroicons-chevron-right-20-solid',
+                        class: 'rounded-full bg-black/20 backdrop-blur-md opacity-0 group-hover:opacity-100 transition-opacity mr-4'
+                    }" class="w-full h-full" :ui="{
+                        item: 'flex-[0_0_100%] h-full flex items-center justify-center',
+                        dots: 'absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2 z-10',
+                        dot: 'w-1.5 h-1.5 rounded-full bg-white/40 data-[active=true]:bg-white data-[active=true]:w-4 transition-all duration-300'
+                    }">
+                    <img :src="item" draggable="false" class="max-w-full max-h-full object-contain" />
+                </UCarousel>
+            </div>
+
+            <!-- 右侧：交互区 -->
             <div
-                class="w-full md:w-3/5 bg-black relative flex items-center justify-center h-[50vh] md:h-auto select-none group">
-                <img :src="note.imageUrls?.[currentImageIndex]" class="max-w-full max-h-full object-contain">
+                class="w-full md:w-2/5 flex flex-col h-full bg-white dark:bg-zinc-900 border-l border-gray-50 dark:border-zinc-800">
+                <!-- 顶部：用户 -->
+                <header class="p-4 flex items-center justify-between border-b border-gray-50 dark:border-zinc-800">
+                    <UUser :name="note.authorName" :description="`ID: ${note.authorId?.substring(0, 8)}`"
+                        :avatar="{ src: note.authorAvatar }" />
+                    <UButton size="xs" variant="outline" label="关注" class="rounded-full px-5 font-bold" />
+                </header>
 
-                <!-- 切换按钮 -->
-                <div v-if="note.imageUrls && note.imageUrls.length > 1"
-                    class="absolute inset-0 flex items-center justify-between px-4 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button
-                        class="pointer-events-auto bg-white/20 hover:bg-white/40 text-white rounded-full p-2 backdrop-blur-md"
-                        @click="prevImage">
-                        <div class="i-heroicons-chevron-left w-6 h-6" />
-                    </button>
-                    <button
-                        class="pointer-events-auto bg-white/20 hover:bg-white/40 text-white rounded-full p-2 backdrop-blur-md"
-                        @click="nextImage">
-                        <div class="i-heroicons-chevron-right w-6 h-6" />
-                    </button>
-                </div>
-
-                <!-- 指示点 -->
-                <div v-if="note.imageUrls && note.imageUrls.length > 1" class="absolute bottom-4 flex gap-2">
-                    <div v-for="(_, idx) in note.imageUrls" :key="idx" class="w-1.5 h-1.5 rounded-full transition-all"
-                        :class="idx === currentImageIndex ? 'bg-white w-3' : 'bg-white/50'" />
-                </div>
-            </div>
-
-            <!-- 右侧：内容区 -->
-            <div class="w-full md:w-2/5 flex flex-col h-full bg-white relative">
-                <!-- 作者栏 -->
-                <div class="p-4 flex items-center justify-between border-b border-gray-50 shrink-0">
-                    <div class="flex items-center gap-3">
-                        <UAvatar :src="note.authorAvatar" :alt="note.authorName" />
-                        <span class="font-bold text-gray-800 text-sm">{{ note.authorName }}</span>
-                    </div>
-                    <UButton size="xs" variant="outline" label="关注" color="primary" class="rounded-full px-4" />
-                </div>
-
-                <!-- 滚动内容 -->
-                <div class="flex-1 overflow-y-auto p-5 scrollbar-thin">
-                    <h1 class="text-lg font-bold text-gray-900 mb-3">{{ note.title }}</h1>
-                    <p class="text-gray-700 whitespace-pre-wrap leading-relaxed text-sm">{{ note.content }}</p>
-                    <div class="mt-4 text-gray-400 text-xs">
-                        发布于 {{ new Date(note.createdAt || Date.now()).toLocaleDateString() }}
-                    </div>
-                    <hr class="my-4 border-gray-100">
-                    <!-- 评论区占位 -->
-                    <div class="py-8 text-center text-gray-300 text-xs">暂无评论</div>
-                </div>
-
-                <!-- 底部操作栏 -->
-                <div class="p-3 border-t border-gray-100 flex items-center justify-between shrink-0">
-                    <div class="flex items-center gap-1 bg-gray-100 rounded-full px-4 py-2 flex-1 mr-4">
-                        <span class="text-gray-400 text-xs">✎ 说点什么...</span>
-                    </div>
-                    <div class="flex items-center gap-4 text-gray-600">
-                        <div class="flex flex-col items-center">
-                            <LikeButton :id="note.id" :initial-liked="note.isLiked" :initial-count="note.likeCount" />
+                <!-- 中间：内容滚动 -->
+                <UScrollArea class="flex-1" :ui="{ viewport: 'p-6' }">
+                    <div class="space-y-4">
+                        <h1 class="text-xl font-black">{{ note.title }}</h1>
+                        <p class="text-gray-700 dark:text-gray-300 whitespace-pre-wrap text-sm leading-relaxed">
+                            {{ note.content }}
+                        </p>
+                        <div v-if="note.tags?.length" class="flex flex-wrap gap-2">
+                            <span v-for="tag in note.tags" :key="tag" class="text-blue-500 text-sm">#{{ tag }}</span>
                         </div>
-                        <UIcon name="i-heroicons-star" class="w-6 h-6 hover:text-yellow-500 cursor-pointer" />
-                        <UIcon name="i-heroicons-share" class="w-6 h-6 hover:text-blue-500 cursor-pointer" />
+                        <div class="text-[10px] text-gray-400">发布于 {{ new Date(note.createdAt || '').toLocaleString() }}
+                        </div>
+                        <UDivider class="my-6" />
+                        <UEmpty icon="i-heroicons-chat-bubble-left" title="暂无评论" :ui="{ root: 'py-10' }" />
                     </div>
-                </div>
+                </UScrollArea>
+
+                <!-- 底部：点赞 -->
+                <footer class="p-4 border-t border-gray-50 dark:border-zinc-800 flex items-center gap-4">
+                    <div class="flex-1 bg-gray-100 dark:bg-zinc-800 rounded-full px-4 py-2 text-xs text-gray-400">
+                        说点什么...</div>
+                    <CommonLikeButton :id="note.id" :initial-liked="note.isLiked" :initial-count="note.likeCount" />
+                    <UIcon name="i-heroicons-star" class="w-6 h-6 text-gray-400" />
+                </footer>
             </div>
-        </div>
+        </template>
     </div>
 </template>
-
-<style scoped>
-.scrollbar-thin::-webkit-scrollbar {
-    width: 4px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: #eee;
-    border-radius: 2px;
-}
-</style>

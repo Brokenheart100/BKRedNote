@@ -17,4 +17,5 @@ export interface NoteDto {
     isLiked: boolean
     likeCount: number
     createdAt?: string
+    tags: string[];
 }

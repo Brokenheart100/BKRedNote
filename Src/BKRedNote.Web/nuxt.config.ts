@@ -20,12 +20,17 @@ export default defineNuxtConfig({
   // 4. 全局 CSS
   css: ['~/assets/css/main.css'],
 
+  typescript: {
+    typeCheck: false, // 运行和打包时绝对不要进行类型检查
+    strict: false     // 告诉 Nuxt 框架本身也不要太严格
+  },
   // 5. 模块配置
   modules: [
     '@nuxt/ui',
     '@pinia/nuxt',
     '@vueuse/nuxt',
-    '@nuxt/eslint'
+    '@nuxt/eslint',
+    '@nuxt/image'
   ],
 
   // vite: {

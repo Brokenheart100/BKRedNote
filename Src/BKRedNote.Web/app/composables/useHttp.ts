@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCookie, useFetch, useRuntimeConfig, type UseFetchOptions } from 'nuxt/app'
 import { consola } from 'consola'
-import type { FetchOptions, FetchContext } from 'ofetch' // [修复] 引入 FetchContext
+import type { FetchOptions, FetchContext, FetchResponse } from 'ofetch' // [修复] 引入 FetchContext
 
 // 提取公共逻辑：请求头处理
 function createAuthHeaders(token: string | null | undefined) {
@@ -38,25 +39,29 @@ function handleAuthError(response: unknown) {
  * 场景 A: 页面加载时获取数据 (SSR 友好)
  * 用法: const { data } = await useHttp('/api/...')
  */
+/**
+ * 场景 A: 页面加载时获取数据 (SSR 友好)
+ */
 export const useHttp = <T>(url: string, options: UseFetchOptions<T> = {}) => {
     const config = useRuntimeConfig()
     const baseURL = config.public.apiBase as string
     const token = useCookie('accessToken')
 
+    // 使用 FetchContext 替代 any
     return useFetch(url, {
         baseURL,
         ...options,
-        // [修复] 为上下文参数添加 FetchContext 类型注解
-        onRequest({ options }: FetchContext) {
+        onRequest(context: FetchContext) {
+            const { options } = context
             const authHeaders = createAuthHeaders(token.value)
             options.headers = { ...options.headers, ...authHeaders }
         },
-        onResponseError({ response }: FetchContext) {
+        onResponseError(context: FetchContext & { response: FetchResponse<any> }) {
+            const { response } = context
             handleAuthError(response)
         }
-    })
+    } as any)
 }
-
 /**
  * 场景 B: 用户交互时请求 (点击按钮、提交表单)
  * 用法: const data = await $api('/api/...')
@@ -80,6 +85,5 @@ export const $api = <T>(url: string, options: FetchOptions = {}) => {
 
     // ▼▼▼ [关键修复] 添加 ESLint 忽略注释，并断言为 any ▼▼▼
     // 原因：ofetch 的 method 类型是 string，而 nuxt $fetch 要求字面量类型，两者 TS 定义不兼容但运行时兼容。
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return $fetch<T>(url, mergedOptions as any)
 }

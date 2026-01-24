@@ -157,6 +157,7 @@ if (app.Environment.IsDevelopment())
     var db = scope.ServiceProvider.GetRequiredService<ContentDbContext>();
     // 确保数据库存在（不存在则创建，仅创建库和表结构，不迁移数据）
     await db.Database.EnsureCreatedAsync();
+    //await db.Database.MigrateAsync();
 
     // 获取OssService实例
     var oss = scope.ServiceProvider.GetRequiredService<OssService>();

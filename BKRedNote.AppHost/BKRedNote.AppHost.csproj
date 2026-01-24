@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BKRedNote.Gateway\BKRedNote.Gateway.csproj" />
+    <ProjectReference Include="..\BKRedNote.Migrator\BKRedNote.Migrator.csproj" />
     <ProjectReference Include="..\BKRedNote.Server\BKRedNote.Server.csproj" />
     <ProjectReference Include="..\BKRedNote.Service.Content\BKRedNote.Service.Content.csproj" />
     <ProjectReference Include="..\BKRedNote.Service.Identity\BKRedNote.Service.Identity.csproj" />

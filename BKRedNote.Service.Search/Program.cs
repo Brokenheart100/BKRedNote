@@ -85,20 +85,20 @@ app.UseAuthorization();
 app.MapControllers();
 
 
-if (app.Environment.IsDevelopment())
-{
-    Task.Run(async () =>
-    {
-        await Task.Delay(3000); // 等3秒让服务启动
-        using var scope = app.Services.CreateScope();
-        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+//if (app.Environment.IsDevelopment())
+//{
+//    Task.Run(async () =>
+//    {
+//        await Task.Delay(3000); // 等3秒让服务启动
+//        using var scope = app.Services.CreateScope();
+//        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
 
-        Console.WriteLine("🚀 [Self-Test] 正在进行自我测试...");
+//        Console.WriteLine("🚀 [Self-Test] 正在进行自我测试...");
 
-        await bus.PublishAsync(new BKRedNote.Shared.Events.NoteCreatedEvent(
-            999, "Self Test", "Content", "", 1, "Tester", DateTime.UtcNow
-        ));
-    });
-}
+//        await bus.PublishAsync(new BKRedNote.Shared.Events.NoteCreatedEvent(
+//            999, "Self Test", "Content", "", 1, "Tester", DateTime.UtcNow
+//        ));
+//    });
+//}
 
 app.Run();

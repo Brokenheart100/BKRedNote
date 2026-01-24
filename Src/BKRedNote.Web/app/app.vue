@@ -1,17 +1,21 @@
 <script setup lang="ts">
-// 可选：全局 setup 逻辑（例如全局状态、事件监听等）
-// 如果你有需要全局执行的代码，可以放在这里
+// 引入中文包 (需要 Nuxt UI v3 支持，如果暂时没有可忽略)
+// import { zhCN } from '@nuxt/ui/locale'
 </script>
 
 <template>
-  <!-- 新版 @nuxt/ui 必须用 UApp 作为根组件，它会自动处理 toast、modal 等 -->
-  <UApp>
-    <!-- 可选：加载进度条（NuxtLoadingIndicator），如果你之前有这个，可以保留 -->
-    <NuxtLoadingIndicator />
+  <!-- 配置通知在顶部居中，更像移动端 App 的体验 -->
+  <UApp :toaster="{
+    position: 'top-center',
+    duration: 3000
+  }">
+    <NuxtLoadingIndicator color="#FF2442" /> <!-- 品牌红 -->
 
-    <!-- 布局和页面 -->
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
+    <UMain> <!-- 主体（Pro） -->
+      <UContainer> <!-- 内容限制宽度（免费） -->
+        <NuxtPage />
+      </UContainer>
+    </UMain>
+
   </UApp>
 </template>

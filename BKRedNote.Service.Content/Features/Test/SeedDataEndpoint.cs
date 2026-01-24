@@ -44,6 +44,7 @@ public static class SeedDataEndpoint
                 note.Title,
                 note.Content,
                 note.CoverImage,
+                note.Tags,
                 note.AuthorId,
                 note.AuthorName,
                 note.CreatedAt

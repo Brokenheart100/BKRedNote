@@ -37,13 +37,21 @@ var jwtKey = "ThisIsASecretKeyForDevEnvironmentOnly123!"; // 建议至少32位
 var jwtIssuer = "BKRedNote";
 var jwtAudience = "BKRedNoteClient";
 
+
+var migrator = builder.AddProject<Projects.BKRedNote_Migrator>("migrator-task")
+    .WithReference(identityDb)
+    .WithReference(contentDb)
+    .WithReference(socialDb)
+    .WithEnvironment("Jwt__Key", jwtKey); // 避开启动检查
+
 // 3. 注册 Identity Service
 var identitySvc = builder.AddProject<Projects.BKRedNote_Service_Identity>("identity-svc")
     .WithReference(identityDb)  // 注入 DB 连接字符串
     .WithReference(redis)
     .WithEnvironment("Jwt__Key", jwtKey)      // 注意：双下划线代表 JSON 中的冒号 ":"
     .WithEnvironment("Jwt__Issuer", jwtIssuer)
-    .WithEnvironment("Jwt__Audience", jwtAudience);
+    .WithEnvironment("Jwt__Audience", jwtAudience)
+    .WaitForCompletion(migrator); // 🌟 关键
 
 var minio = builder.AddMinioContainer("minio")
     .WithDataVolume("minio_data");
@@ -61,6 +69,7 @@ var searchSvc = builder.AddProject<Projects.BKRedNote_Service_Search>("search-sv
 
 
 
+
 // 注册 Content Service
 var contentSvc = builder.AddProject<Projects.BKRedNote_Service_Content>("content-svc")
     .WithReference(contentDb)
@@ -70,14 +79,16 @@ var contentSvc = builder.AddProject<Projects.BKRedNote_Service_Content>("content
     .WithEnvironment("Jwt__Issuer", jwtIssuer)
     .WithEnvironment("Jwt__Audience", jwtAudience)
     .WithEnvironment("IdentityUrl", identitySvc.GetEndpoint("http"))
-    .WaitFor(rabbitmq);
+    .WaitFor(rabbitmq)
+    .WaitForCompletion(migrator); // 🌟 关键
 
 var socialSvc = builder.AddProject<Projects.BKRedNote_Service_Social>("social-svc")
     .WithReference(socialDb)
     .WithReference(redis) // 必须连同一个 Redis
     .WithEnvironment("Jwt__Key", jwtKey)
     .WithEnvironment("Jwt__Issuer", jwtIssuer)
-    .WithEnvironment("Jwt__Audience", jwtAudience);
+    .WithEnvironment("Jwt__Audience", jwtAudience)
+    .WaitForCompletion(migrator); // 🌟 关键
 
 var bffSvc = builder.AddProject<Projects.BKRedNote_Web_BFF>("bff-svc")
     .WithReference(searchSvc)
